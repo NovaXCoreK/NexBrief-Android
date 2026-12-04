@@ -1,3 +1,4 @@
+
 name: Build signed NexBrief APK
 
 "on":
@@ -30,7 +31,17 @@ jobs:
           done
 
           echo "PROJECT_DIR=$project" >> "$GITHUB_ENV"
-          echo "Android project extracted successfully"
+
+      - name: Fix Java CookieManager conflict
+        shell: bash
+        run: |
+          set -euo pipefail
+          file="$PROJECT_DIR/app/src/main/java/asia/nexbrief/app/MainActivity.java"
+          test -f "$file"
+
+          sed -i 's/^[[:space:]]*CookieManager\.getInstance()/        android.webkit.CookieManager.getInstance()/' "$file"
+
+          grep -Fq 'android.webkit.CookieManager.getInstance().setAcceptThirdPartyCookies(web,false);' "$file"
 
       - name: Setup Java
         uses: actions/setup-java@v4
@@ -83,10 +94,7 @@ jobs:
             --out "$RUNNER_TEMP/signed.apk" \
             "$RUNNER_TEMP/aligned.apk"
 
-          "$tools/apksigner" verify \
-            --verbose \
-            --print-certs \
-            "$RUNNER_TEMP/signed.apk"
+          "$tools/apksigner" verify --verbose --print-certs "$RUNNER_TEMP/signed.apk"
 
           "$tools/aapt" dump badging \
             "$RUNNER_TEMP/signed.apk" \
@@ -104,4 +112,4 @@ jobs:
           path: release/
           if-no-files-found: error
           retention-days: 30
-
+          
